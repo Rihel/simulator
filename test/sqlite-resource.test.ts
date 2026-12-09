@@ -18,6 +18,7 @@ describe('SqliteResource', () => {
 
     const file = url!.replace(/^file:/, '')
     expect(existsSync(file)).toBe(true)
+    expect(resource.file).toBe(file)
 
     const verification = new DataSource({
       type: 'better-sqlite3',
@@ -37,6 +38,7 @@ describe('SqliteResource', () => {
 
     await resource.stop()
     expect(existsSync(file)).toBe(false)
+    expect(resource.file).toBeUndefined()
   })
 
   it('setup 失败时抛出异常且不留下句柄', async () => {

@@ -20,9 +20,15 @@ export class SqliteResource implements SandboxResource {
   readonly name: string
   private dir: string | null = null
   private dataSource: DataSource | null = null
+  private currentFile: string | null = null
 
   constructor(private options: SqliteResourceOptions = {}) {
     this.name = options.name ?? 'sqlite'
+  }
+
+  /** 启动后的数据库文件；未启动或已停止时为 undefined */
+  get file(): string | undefined {
+    return this.currentFile ?? undefined
   }
 
   async start(): Promise<SandboxResourceStartResult> {
@@ -42,6 +48,7 @@ export class SqliteResource implements SandboxResource {
       }
       this.dir = dir
       this.dataSource = dataSource
+      this.currentFile = file
     } catch (error) {
       await dataSource.destroy().catch(() => {
         // 初始化失败时连接可能还没建立，忽略销毁异常
@@ -64,6 +71,7 @@ export class SqliteResource implements SandboxResource {
         this.dataSource = null
       }
     } finally {
+      this.currentFile = null
       if (this.dir) {
         rmSync(this.dir, { recursive: true, force: true })
         this.dir = null

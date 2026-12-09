@@ -6,3 +6,7 @@ declare module 'sandbox:original:*' {
   const original: any
   export default original
 }
+
+declare module 'sandbox:original:@redis/client' {
+  export * from '@redis/client'
+}

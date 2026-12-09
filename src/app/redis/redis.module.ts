@@ -1,7 +1,7 @@
 import { Module, type DynamicModule } from '@nestjs/common'
 import { createClient, type RedisClientType } from '@redis/client'
-import { REDIS_CLIENT } from './redis.constants.js'
-import { RedisProbeService } from './redis-probe.service.js'
+import { REDIS_CLIENT, REDIS_SANDBOX_NAME } from './redis.constants.js'
+import { RedisService } from './redis.service.js'
 
 @Module({})
 export class RedisModule {
@@ -23,9 +23,10 @@ export class RedisModule {
             return client
           },
         },
-        RedisProbeService,
+        { provide: REDIS_SANDBOX_NAME, useValue: sandboxName },
+        RedisService,
       ],
-      exports: [REDIS_CLIENT, RedisProbeService],
+      exports: [REDIS_CLIENT, RedisService],
     }
   }
 }

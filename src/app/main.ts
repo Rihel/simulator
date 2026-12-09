@@ -2,7 +2,7 @@ import type { INestApplicationContext } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { AppModule, type AppOptions } from './app.module.js'
 import { ProbeService } from './database/probe.service.js'
-import { RedisProbeService } from './redis/redis-probe.service.js'
+import { RedisService } from './redis/redis.service.js'
 
 /** 只负责启动 Nest 应用和启动探针，不接触主线程 IPC */
 export async function createApp(
@@ -20,7 +20,7 @@ export async function createApp(
     }
 
     if (options.redisUrl) {
-      const redis = app.get(RedisProbeService)
+      const redis = app.get(RedisService)
       console.log(`[${options.name}] redis ping:`, await redis.ping())
     }
   } catch (error) {

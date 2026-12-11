@@ -70,29 +70,23 @@ export class Sandbox extends EventEmitter {
     return this.stateMachine.state === state
   }
 
-  private pausedAtReal: number | null = null
   private pauseResolve: (() => void) | undefined
   private resumeResolve: (() => void) | undefined
 
-  /** 暂停：先冻结虚拟时钟，再 SIGSTOP 冻结整个 worker 进程（定时器、事件循环全停） */
+  /** 暂停：冻结虚拟时钟与虚拟定时器（真实时间/真实定时器照常） */
   async pause(): Promise<void> {
     this.requireState('ready')
     const ack = this.waitFor('pause')
     await this.protocol.sendMessage('pause', {})
     await ack
-    this.pausedAtReal = Date.now()
-    this.child?.nodeChildProcess?.kill('SIGSTOP')
     this.stateMachine.transition('paused')
   }
 
-  /** 恢复：SIGCONT 唤醒进程，把暂停掉的真实时长扣除，虚拟时钟接着走 */
+  /** 恢复：虚拟时钟与虚拟定时器从暂停点继续 */
   async resume(): Promise<void> {
     this.requireState('paused')
-    const pausedMs = this.pausedAtReal === null ? 0 : Date.now() - this.pausedAtReal
-    this.pausedAtReal = null
-    this.child?.nodeChildProcess?.kill('SIGCONT')
     const ack = this.waitFor('resume')
-    await this.protocol.sendMessage('resume', { pausedMs })
+    await this.protocol.sendMessage('resume', {})
     await ack
     this.stateMachine.transition('ready')
   }
@@ -317,9 +311,6 @@ export class Sandbox extends EventEmitter {
     if (raw.connected) {
       raw.disconnect()
     }
-
-    // 若进程被 SIGSTOP 暂停，先唤醒，否则 SIGTERM 无法被处理
-    raw.kill('SIGCONT')
 
     // execa 的 forceKillAfterDelay 会在 SIGTERM 后 1s 补 SIGKILL；
     // waitForExit 会等到子进程真正退出，而不是像旧实现那样只等一个定时器。

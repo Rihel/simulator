@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readClock } from '../src/preload/clock.js'
 
 describe('readClock', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('读取倍率和起点；0 倍速时时钟冻结', () => {
     const clock = readClock({
       SANDBOX_CLOCK_SPEED: '0',
@@ -35,5 +39,22 @@ describe('readClock', () => {
     })
     expect(clock.speed).toBe(2)
     expect(clock.now()).toBeGreaterThanOrEqual(1000)
+  })
+
+  it('暂停冻结虚拟时间，恢复自测暂停时长、从暂停点续走', () => {
+    vi.useFakeTimers()
+    const clock = readClock({ SANDBOX_CLOCK_SPEED: '2', SANDBOX_CLOCK_START: '0' })
+    vi.advanceTimersByTime(1000)
+    expect(clock.now()).toBe(2000)
+
+    clock.pause()
+    expect(clock.isPaused()).toBe(true)
+    vi.advanceTimersByTime(5000)
+    expect(clock.now()).toBe(2000) // 暂停期间冻结
+
+    clock.resume()
+    expect(clock.isPaused()).toBe(false)
+    vi.advanceTimersByTime(1000)
+    expect(clock.now()).toBe(4000) // 续走，不含暂停的 5s
   })
 })

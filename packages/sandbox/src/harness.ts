@@ -1,6 +1,7 @@
 import dayjs from 'dayjs'
 import { getEachMessage, sendMessage } from 'execa'
 import { getClock } from './preload/clock.js'
+import { getScheduler } from './preload/scheduler.js'
 import { SandboxProtocol } from './protocol.js'
 
 /** worker 里被仿真的应用：关闭沙箱时调用 close() */
@@ -41,11 +42,13 @@ export async function runWorker(start: WorkerStart): Promise<void> {
 
   protocol.onMessage('pause', async () => {
     getClock()?.pause()
+    getScheduler()?.pause()
     await protocol.sendMessage('paused', {})
   })
 
-  protocol.onMessage('resume', async (payload) => {
-    getClock()?.resume(Number(payload.data?.pausedMs ?? 0))
+  protocol.onMessage('resume', async () => {
+    getClock()?.resume()
+    getScheduler()?.resume()
     await protocol.sendMessage('resumed', {})
   })
 

@@ -4,16 +4,18 @@ import type { SandboxProxy } from './sandbox-proxy.js'
 const CLOCK_KEY = Symbol.for('simulator.clock')
 
 export type SandboxClock = {
-  /** 时间流速倍率，0 表示冻结时钟 */
-  speed: number
+  /** 时间流速倍率（实验定义时确定，不可改）；0 表示冻结 */
+  readonly speed: number
   /** 沙箱时钟起点（毫秒时间戳） */
-  startTime: number
+  readonly startTime: number
   /** 当前虚拟时间（毫秒时间戳） */
   now: () => number
+  /** 是否处于暂停 */
+  isPaused: () => boolean
   /** 暂停：冻结虚拟时间 */
   pause: () => void
-  /** 恢复：把暂停掉的真实时长从基准里扣掉，虚拟时间接着走 */
-  resume: (pausedMs: number) => void
+  /** 恢复：自己量出暂停掉的真实时长并扣除，虚拟时间接着走 */
+  resume: () => void
 }
 
 export function setClock(clock: SandboxClock): void {
@@ -36,6 +38,7 @@ export function readClock(env: NodeJS.ProcessEnv = process.env): SandboxClock {
   const realNow = Date.now.bind(Date)
   let epoch = realNow()
   let pausedVirtual: number | null = null
+  let pausedAtReal: number | null = null
 
   const now = () => {
     if (pausedVirtual !== null) {
@@ -48,17 +51,20 @@ export function readClock(env: NodeJS.ProcessEnv = process.env): SandboxClock {
     speed: clockSpeed,
     startTime: clockStart,
     now,
+    isPaused: () => pausedVirtual !== null,
     pause: () => {
       if (pausedVirtual === null) {
         pausedVirtual = now()
+        pausedAtReal = realNow()
       }
     },
-    resume: (pausedMs: number) => {
+    resume: () => {
       if (pausedVirtual === null) {
         return
       }
-      epoch += pausedMs
+      epoch += realNow() - (pausedAtReal ?? realNow())
       pausedVirtual = null
+      pausedAtReal = null
     },
   }
 }

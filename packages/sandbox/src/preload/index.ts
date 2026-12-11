@@ -1,4 +1,4 @@
-import { readClock, registerDateClock } from './clock.js'
+import { readClock, registerDateClock, setClock } from './clock.js'
 import { registerModulesFromEnv } from './modules.js'
 import { registerPatchesFromEnv } from './patches.js'
 import { SandboxProxy } from './sandbox-proxy.js'
@@ -6,6 +6,7 @@ import { registerTimers } from './timers.js'
 
 const sandboxProxy = new SandboxProxy()
 const clock = readClock(process.env)
+setClock(clock)
 
 await registerDateClock(sandboxProxy, clock)
 await registerTimers(sandboxProxy, clock)

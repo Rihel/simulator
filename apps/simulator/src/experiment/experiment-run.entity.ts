@@ -1,6 +1,12 @@
 import { Column, Entity, PrimaryColumn } from 'typeorm'
 
-export const EXPERIMENT_RUN_STATUSES = ['pending', 'running', 'completed', 'failed'] as const
+export const EXPERIMENT_RUN_STATUSES = [
+  'pending',
+  'running',
+  'paused',
+  'completed',
+  'failed',
+] as const
 export type ExperimentRunStatus = (typeof EXPERIMENT_RUN_STATUSES)[number]
 
 /** 实验运行记录：状态、进度、实际耗时 */

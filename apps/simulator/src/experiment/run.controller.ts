@@ -1,9 +1,13 @@
-import { Controller, Get, Inject, Param } from '@nestjs/common'
+import { Controller, Get, Inject, Param, Post } from '@nestjs/common'
+import { ExperimentRunnerService } from './experiment-runner.service.js'
 import { ExperimentService } from './experiment.service.js'
 
 @Controller('runs')
 export class RunController {
-  constructor(@Inject(ExperimentService) private readonly experiments: ExperimentService) {}
+  constructor(
+    @Inject(ExperimentService) private readonly experiments: ExperimentService,
+    @Inject(ExperimentRunnerService) private readonly runner: ExperimentRunnerService,
+  ) {}
 
   @Get()
   list() {
@@ -13,5 +17,15 @@ export class RunController {
   @Get(':id')
   get(@Param('id') id: string) {
     return this.experiments.getRun(id)
+  }
+
+  @Post(':id/pause')
+  pause(@Param('id') id: string) {
+    return this.runner.pause(id)
+  }
+
+  @Post(':id/resume')
+  resume(@Param('id') id: string) {
+    return this.runner.resume(id)
   }
 }

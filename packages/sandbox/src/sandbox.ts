@@ -1,13 +1,10 @@
+import { EventEmitter } from 'node:events'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import dayjs from 'dayjs'
 import { spawnExecChild, type ExecChild } from './common/exec-child.js'
 import { SandboxProtocol } from './protocol.js'
-import {
-  SandboxStateMachine,
-  type SandboxState,
-  type SandboxStateListener,
-} from './sandbox-state.js'
+import { SandboxStateMachine, type SandboxState } from './sandbox-state.js'
 
 const modulePath = fileURLToPath(import.meta.url)
 const root = path.dirname(modulePath)
@@ -51,13 +48,18 @@ export type SandboxOptions = {
   readyTimeoutMs?: number
 }
 
-export class Sandbox {
+export class Sandbox extends EventEmitter {
   protocol!: SandboxProtocol
   private child: ExecChild | null = null
   private stateMachine = new SandboxStateMachine()
   private ready?: () => void
 
-  constructor(private options: SandboxOptions) {}
+  constructor(private options: SandboxOptions) {
+    super()
+    this.stateMachine.onChange((state, previous) => {
+      this.emit('state:change', state, previous)
+    })
+  }
 
   get state(): SandboxState {
     return this.stateMachine.state
@@ -68,9 +70,53 @@ export class Sandbox {
     return this.stateMachine.state === state
   }
 
-  /** 订阅状态变化，返回取消订阅函数 */
-  onChange(listener: SandboxStateListener): () => void {
-    return this.stateMachine.onChange(listener)
+  private pausedAtReal: number | null = null
+  private pauseResolve: (() => void) | undefined
+  private resumeResolve: (() => void) | undefined
+
+  /** 暂停：先冻结虚拟时钟，再 SIGSTOP 冻结整个 worker 进程（定时器、事件循环全停） */
+  async pause(): Promise<void> {
+    this.requireState('ready')
+    const ack = this.waitFor('pause')
+    await this.protocol.sendMessage('pause', {})
+    await ack
+    this.pausedAtReal = Date.now()
+    this.child?.nodeChildProcess?.kill('SIGSTOP')
+    this.stateMachine.transition('paused')
+  }
+
+  /** 恢复：SIGCONT 唤醒进程，把暂停掉的真实时长扣除，虚拟时钟接着走 */
+  async resume(): Promise<void> {
+    this.requireState('paused')
+    const pausedMs = this.pausedAtReal === null ? 0 : Date.now() - this.pausedAtReal
+    this.pausedAtReal = null
+    this.child?.nodeChildProcess?.kill('SIGCONT')
+    const ack = this.waitFor('resume')
+    await this.protocol.sendMessage('resume', { pausedMs })
+    await ack
+    this.stateMachine.transition('ready')
+  }
+
+  private waitFor(type: 'pause' | 'resume'): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`等待 ${type} 确认超时`)), 5000)
+      timer.unref?.()
+      const done = () => {
+        clearTimeout(timer)
+        resolve()
+      }
+      if (type === 'pause') {
+        this.pauseResolve = done
+      } else {
+        this.resumeResolve = done
+      }
+    })
+  }
+
+  private requireState(state: SandboxState): void {
+    if (!this.is(state) || !this.protocol) {
+      throw new Error(`Sandbox 状态不是 ${state}，无法执行该操作，当前状态: ${this.state}`)
+    }
   }
 
   /**
@@ -236,6 +282,8 @@ export class Sandbox {
     this.protocol.onMessage('response', (payload) => {
       console.log('收到 worker 回复:', payload.data)
     })
+    this.protocol.onMessage('paused', () => this.pauseResolve?.())
+    this.protocol.onMessage('resumed', () => this.resumeResolve?.())
   }
 
   private watchChild(child: ExecChild): void {
@@ -243,7 +291,7 @@ export class Sandbox {
       this.child = null
       console.log(`Child process exited with code ${code}${signal ? `, signal ${signal}` : ''}`)
 
-      if (this.is('ready')) {
+      if (this.is('ready') || this.is('paused')) {
         this.stateMachine.transition('failed')
         void this.shutdown().catch((error) => {
           console.error(`[${this.options.name}] 资源清理失败:`, error)
@@ -269,6 +317,9 @@ export class Sandbox {
     if (raw.connected) {
       raw.disconnect()
     }
+
+    // 若进程被 SIGSTOP 暂停，先唤醒，否则 SIGTERM 无法被处理
+    raw.kill('SIGCONT')
 
     // execa 的 forceKillAfterDelay 会在 SIGTERM 后 1s 补 SIGKILL；
     // waitForExit 会等到子进程真正退出，而不是像旧实现那样只等一个定时器。

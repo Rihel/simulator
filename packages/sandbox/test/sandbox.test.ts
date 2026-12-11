@@ -10,7 +10,7 @@ describe('Sandbox 生命周期', () => {
   it('worker 在 ready 之前退出 → failed', async () => {
     const states: string[] = []
     const sandbox = new Sandbox({ name: 'failing', entry: exitEntry, clock: clock() })
-    sandbox.onChange((state) => states.push(state))
+    sandbox.on('state:change', (state) => states.push(state))
 
     await expect(sandbox.run()).rejects.toThrow('worker 在 ready 之前退出')
 

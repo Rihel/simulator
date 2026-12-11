@@ -76,7 +76,7 @@ await sandbox.close()
 | `patches` | 补丁文件，在 worker 入口前动态 import，直接改第三方库原型/方法 |
 | `cwd` | 子进程工作目录，默认继承父进程 |
 
-状态机：`idle → starting → ready → stopping → stopped`，启动失败进入 `failed`；可通过 `onChange` 订阅。
+状态机：`idle → starting → ready → stopping → stopped`，启动失败进入 `failed`；可通过 `on('state:change', handler)` 订阅。
 
 ## 结构
 

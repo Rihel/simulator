@@ -1,5 +1,6 @@
 import dayjs from 'dayjs'
 import { getEachMessage, sendMessage } from 'execa'
+import { getClock } from './preload/clock.js'
 import { SandboxProtocol } from './protocol.js'
 
 /** worker 里被仿真的应用：关闭沙箱时调用 close() */
@@ -36,6 +37,16 @@ export async function runWorker(start: WorkerStart): Promise<void> {
       from: name,
       message: 'Hello from worker!',
     })
+  })
+
+  protocol.onMessage('pause', async () => {
+    getClock()?.pause()
+    await protocol.sendMessage('paused', {})
+  })
+
+  protocol.onMessage('resume', async (payload) => {
+    getClock()?.resume(Number(payload.data?.pausedMs ?? 0))
+    await protocol.sendMessage('resumed', {})
   })
 
   // 监听注册完再握手，父进程收到 ready 后才发业务消息

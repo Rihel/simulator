@@ -2,6 +2,7 @@ export const SANDBOX_STATES = [
   'idle',
   'starting',
   'ready',
+  'paused',
   'stopping',
   'stopped',
   'failed',
@@ -13,7 +14,8 @@ export type SandboxState = (typeof SANDBOX_STATES)[number]
 const TRANSITIONS: Record<SandboxState, readonly SandboxState[]> = {
   idle: ['starting', 'stopped'],
   starting: ['ready', 'stopping', 'failed'],
-  ready: ['stopping', 'failed'],
+  ready: ['paused', 'stopping', 'failed'],
+  paused: ['ready', 'stopping', 'failed'],
   stopping: ['stopped', 'failed'],
   stopped: [],
   failed: [],

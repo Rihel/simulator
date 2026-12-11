@@ -1,0 +1,51 @@
+import type { SandboxProxy } from './sandbox-proxy.js'
+
+export type SandboxClock = {
+  /** 时间流速倍率，0 表示冻结时钟 */
+  speed: number
+  /** 沙箱时钟起点（毫秒时间戳） */
+  startTime: number
+  /** 当前虚拟时间（毫秒时间戳） */
+  now: () => number
+}
+
+/** 从环境变量读取时钟配置；缺失或非法时回落到 1 倍速、当前时间 */
+export function readClock(env: NodeJS.ProcessEnv = process.env): SandboxClock {
+  const speed = Number(env.SANDBOX_CLOCK_SPEED ?? 1)
+  const start = Number(env.SANDBOX_CLOCK_START ?? NaN)
+
+  const clockSpeed = Number.isFinite(speed) ? speed : 1
+  const clockStart = Number.isFinite(start) ? start : Date.now()
+
+  // 必须在 install 之前抓真实时间，否则拿到的是代理
+  const realNow = Date.now.bind(Date)
+  const epoch = realNow()
+
+  return {
+    speed: clockSpeed,
+    startTime: clockStart,
+    now: () => Math.trunc(clockStart + (realNow() - epoch) * clockSpeed),
+  }
+}
+
+/** 用虚拟时钟注册假 Date */
+export async function registerDateClock(sandboxProxy: SandboxProxy, clock: SandboxClock) {
+  await sandboxProxy.proxy(Date, {
+    // new Date()：只有零参数才伪造；显式时间原样返回
+    construct(target, args, newTarget) {
+      if (args.length === 0) {
+        return Reflect.construct(target, [clock.now()], newTarget)
+      }
+      return Reflect.construct(target, args, newTarget)
+    },
+    // Date()：不带 new 时返回当前时间的字符串
+    apply() {
+      return new Date().toString()
+    },
+    staticMethods: {
+      now() {
+        return clock.now()
+      },
+    },
+  })
+}

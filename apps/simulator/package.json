@@ -1,0 +1,39 @@
+{
+  "name": "@app/simulator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "实验仿真系统宿主：管理实验定义与运行记录，启动沙箱运行业务系统",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "node --import tsx/esm src/main.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@app/app": "workspace:*",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/platform-express": "^12.6.3",
+    "@nestjs/typeorm": "^12.0.3",
+    "@repo/sandbox": "workspace:*",
+    "@repo/shared": "workspace:*",
+    "axios": "^1.22.0",
+    "ioredis": "^6.1.1",
+    "kafkajs": "^2.2.4",
+    "mysql2": "^3.26.6",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "typeorm": "^1.1.4",
+    "typeorm-naming-strategies": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "better-sqlite3": "^13.2.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

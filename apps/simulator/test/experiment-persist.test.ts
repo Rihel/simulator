@@ -25,17 +25,23 @@ describe('实验实体持久化', () => {
   it('保存并读取实验定义', async () => {
     const repo = ds.getRepository(ExperimentDefinitionEntity)
     await repo.save(
-      repo.create({ id: 'exp-1', name: '派单实验', description: 'desc', durationSeconds: 60 }),
+      repo.create({
+        id: 'exp-1',
+        name: '派单实验',
+        description: 'desc',
+        durationSeconds: 60,
+        speed: 4,
+      }),
     )
 
     const found = await repo.findOneBy({ id: 'exp-1' })
-    expect(found).toMatchObject({ name: '派单实验', durationSeconds: 60 })
+    expect(found).toMatchObject({ name: '派单实验', durationSeconds: 60, speed: 4 })
   })
 
   it('保存并读取实验 run，关联实验 id', async () => {
     const defRepo = ds.getRepository(ExperimentDefinitionEntity)
     await defRepo.save(
-      defRepo.create({ id: 'exp-2', name: 'x', description: 'd', durationSeconds: 30 }),
+      defRepo.create({ id: 'exp-2', name: 'x', description: 'd', durationSeconds: 30, speed: 2 }),
     )
 
     const runRepo = ds.getRepository(ExperimentRunEntity)

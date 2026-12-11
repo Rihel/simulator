@@ -22,7 +22,7 @@ pnpm build && pnpm start
 
 ```bash
 curl -X POST localhost:3000/experiments -H 'Content-Type: application/json' \
-  -d '{"name":"派单实验","description":"","durationSeconds":5}'
+  -d '{"name":"派单实验","description":"","durationSeconds":5,"speed":4}'
 curl -X POST localhost:3000/experiments/<实验id>/run   # 启动沙箱跑业务系统，返回耗时
 curl localhost:3000/experiments/<实验id>/runs          # 查运行记录
 ```

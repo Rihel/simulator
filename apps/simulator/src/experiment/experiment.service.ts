@@ -9,6 +9,7 @@ export type CreateExperimentInput = {
   name: string
   description: string
   durationSeconds: number
+  speed: number
 }
 
 export type RunPatch = {

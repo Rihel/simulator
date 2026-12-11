@@ -2,6 +2,7 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common'
 import { fileURLToPath } from 'node:url'
 import { Sandbox } from '@repo/sandbox'
 import { sleep } from '@repo/shared'
+import { ExperimentDefinitionEntity } from './experiment-definition.entity.js'
 import { ExperimentRunEntity } from './experiment-run.entity.js'
 import { ExperimentService } from './experiment.service.js'
 
@@ -10,8 +11,6 @@ const WORKER_ENTRY = fileURLToPath(new URL(`../worker.${sourceExtension}`, impor
 const DAYJS_MOCK = fileURLToPath(new URL(`../mocks/dayjs.${sourceExtension}`, import.meta.url))
 
 const START_TIME = Date.parse('2024-01-01T00:00:00.000Z')
-const HOLD_MS = 10_000
-const SPEED = 4
 
 /** 实验执行：启动沙箱跑业务系统，异步维护 run 的状态与进度，支持暂停/恢复 */
 @Injectable()
@@ -28,18 +27,23 @@ export class ExperimentRunnerService {
       throw new NotFoundException(`实验 ${experimentId} 不存在`)
     }
     const run = await this.experiments.createRun(experimentId)
-    void this.execute(run.id, definition.name)
+    void this.execute(run.id, definition)
     return run
   }
 
   /** 后台执行：pending → running → completed / failed */
-  private async execute(runId: string, name: string): Promise<void> {
+  private async execute(runId: string, definition: ExperimentDefinitionEntity): Promise<void> {
     await this.experiments.updateRun(runId, { status: 'running', progress: 0 })
+
+    const name = definition.name
+    const speed = definition.speed > 0 ? definition.speed : 1
+    // 时长是虚拟秒，真实跑多久 = 时长 / 倍速
+    const realHoldMs = Math.max(200, Math.round((definition.durationSeconds * 1000) / speed))
 
     const sandbox = new Sandbox({
       name,
       entry: WORKER_ENTRY,
-      clock: { speed: SPEED, startTime: START_TIME },
+      clock: { speed, startTime: START_TIME },
       modules: { dayjs: DAYJS_MOCK },
     })
     this.sandboxes.set(runId, sandbox)
@@ -51,14 +55,14 @@ export class ExperimentRunnerService {
 
       const stepMs = 200
       let waited = 0
-      while (waited < HOLD_MS) {
+      while (waited < realHoldMs) {
         await sleep(stepMs)
         if (this.paused.has(runId)) {
           continue
         }
         waited += stepMs
         await this.experiments.updateRun(runId, {
-          progress: Math.min(100, Math.round((waited / HOLD_MS) * 100)),
+          progress: Math.min(100, Math.round((waited / realHoldMs) * 100)),
         })
       }
 

@@ -15,4 +15,8 @@ export class ExperimentDefinitionEntity {
   /** 时长，单位秒 */
   @Column({ type: 'int' })
   durationSeconds!: number
+
+  /** 倍速，正整数；定义后不可改 */
+  @Column({ type: 'int', default: 1 })
+  speed!: number
 }
